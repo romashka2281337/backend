@@ -1,0 +1,19 @@
+body { margin:0; font-family:"Times New Roman", Times, serif; }
+#map { height:100vh; }
+#sidebar {
+  position:absolute;
+  top:10px; left:10px;
+  z-index:1000;
+  background:rgb(255, 192, 203);
+  padding:10px;
+  border-radius:6px;
+  width:200px;
+  box-shadow:0 0 10px rgba(255, 192, 203, 0.3);
+}
+#sidebar h3,h4 { margin-top:0; }
+.legend-bar span {
+  display:inline-block;
+  width:15px; height:15px;
+  margin-right:5px;
+  vertical-align:middle;
+}

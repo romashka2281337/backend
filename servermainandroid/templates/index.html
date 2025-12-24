@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>Drive Test</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet/dist/leaflet.css" />
+<style>
+body { margin:0; }
+#map { position:absolute; top:0; left:300px; right:0; bottom:0; }
+#sidebar { position:absolute; top:0; left:0; width:280px; bottom:0; background:#117ad5; padding:15px; }
+.legend-bar span { display:inline-block; width:20px; height:20px; margin-right:5px; }
+input[type="range"] { width:100%; }
+</style>
+</head>
+<body>
+
+<div id="sidebar">
+<h3>Параметры</h3>
+<label>Мин RSRP: <span id="rsrpVal">-120</span></label><br>
+<input type="range" id="rsrpMin" min="-120" max="-60" value="-120"><hr>
+<label><input type="checkbox" id="showPoints" checked> Точки</label><br>
+<label><input type="checkbox" id="showLines" checked> Линии</label><hr>
+<h4>Качество сигнала</h4>
+<div class="legend-bar">
+<span style="background:#00c853"></span> >-80 дБм<br>
+<span style="background:#ffd600"></span> -90…-80<br>
+<span style="background:#ff9100"></span> -100…-90<br>
+<span style="background:#d50000"></span> <-100
+</div>
+</div>
+
+<div id="map"></div>
+
+<script src="https://unpkg.com/leaflet/dist/leaflet.js"></script>
+<script>
+var map = L.map('map').setView([55.006, 82.957], 13);
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {maxZoom:19}).addTo(map);
+
+var pointsLayer = L.layerGroup().addTo(map);
+var linesLayer = L.layerGroup().addTo(map);
+var trackData = [];
+
+var operators = {"250-20":"Tele2","250-01":"МТС","250-02":"МегаФон","250-99":"Yota"};
+
+function getColor(r) {
+    if(r >= -80) return '#00c853';
+    if(r >= -90) return '#ffd600';
+    if(r >= -100) return '#ff9100';
+    return '#d50000';
+}
+
+function loadData() {
+    fetch('/api/track')
+    .then(function(r){ return r.json(); })
+    .then(function(data){
+        trackData = data;
+        draw();
+    });
+}
+
+function draw() {
+    pointsLayer.clearLayers();
+    linesLayer.clearLayers();
+    
+    var min = parseInt(document.getElementById("rsrpMin").value);
+    document.getElementById("rsrpVal").innerText = min;
+    
+    var last = null;
+    
+    for(var i = 0; i < trackData.length; i++) {
+        var p = trackData[i];
+        if(p.rsrp < min) { last = null; continue; }
+        
+        var opKey = (p.mcc && p.mnc) ? p.mcc + "-" + p.mnc : "unknown";
+        var opName = operators[opKey] || "Неизвестно";
+        
+        if(document.getElementById("showPoints").checked){
+            L.circleMarker([p.lat, p.lon], {
+                radius: 4,
+                color: getColor(p.rsrp),
+                fillOpacity: 1
+            }).bindPopup("RSRP: " + p.rsrp + " дБм<br>Оператор: " + opName + "<br>Время: " + p.time)
+            .addTo(pointsLayer);
+        }
+        
+        if(last && document.getElementById("showLines").checked){
+            var avg = Math.round((last.rsrp + p.rsrp) / 2);
+            L.polyline([[last.lat, last.lon], [p.lat, p.lon]], {
+                color: getColor(avg),
+                weight: 4
+            }).addTo(linesLayer);
+        }
+        
+        last = p;
+    }
+}
+
+document.getElementById("rsrpMin").oninput = draw;
+document.getElementById("showPoints").onchange = draw;
+document.getElementById("showLines").onchange = draw;
+
+setInterval(loadData, 3000);
+loadData();
+</script>
+</body>
+</html>
